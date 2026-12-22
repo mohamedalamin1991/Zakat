@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0f5c3f">
+<title>أسعار الزكاة</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f1e8;color:#17241d;font-family:Cairo,system-ui,sans-serif}
+header{background:#0f5c3f;color:#fff;text-align:center;padding:14px}
+header h1{margin:2px 0;font-size:19px}
+button,input{font:inherit;min-height:44px;border-radius:12px}
+button{border:1px solid #0f5c3f;background:#fff;color:#0f5c3f;font-weight:700;padding:0 14px}
+button.main{background:#0f5c3f;color:#fff}
+header button{background:transparent;color:#fff;border-color:#f3d98b;margin-top:8px}
+input{width:100%;border:1px solid #8a958e;padding:0 12px}
+main,nav,#news{max-width:600px;margin:0 auto;padding:8px 14px}
+nav{display:flex;gap:8px;overflow-x:auto}
+nav button{flex-shrink:0}
+.note{background:#fff0c2;border-radius:12px;padding:8px 12px;margin-bottom:8px;font-size:13px}
+.card{background:#fff;border-radius:18px;padding:12px;margin-bottom:10px;display:flex;gap:12px;align-items:center}
+.icon{width:52px;height:52px;border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:28px;flex-shrink:0}
+.info{flex:1;border:0;background:none;text-align:right;color:inherit;padding:0}
+.info small{display:block;font-weight:400;color:#4f5b54}
+.price{font-weight:800;color:#0f5c3f;text-align:left}
+dialog{border:0;border-radius:18px;width:min(92vw,420px);max-height:80vh;padding:16px}
+dialog input,dialog button{width:100%;margin-top:8px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <div>بسم الله الرحمن الرحيم</div>
+  <h1>ديوان الزكاة محلية جنوب الجزيرة</h1>
+  <div>إدارة الجباية</div>
+  <button id="adminBtn">دخول المشرف</button>
+</header>
+<div id="news"></div>
+<nav id="tabs"></nav>
+<main>
+  <div id="tools" hidden>
+    <button class="main" id="addItem">+ صنف</button>
+    <button id="addTab">+ تبويب</button>
+    <button id="renameTab">تغيير اسم التبويب</button>
+    <p></p>
+  </div>
+  <div id="list">جارٍ التحميل…</div>
+</main>
+<dialog id="box"></dialog>
+
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,signInWithEmailAndPassword,signOut,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {initializeFirestore,persistentLocalCache,collection,doc,addDoc,updateDoc,deleteDoc,onSnapshot,arrayUnion} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+// ====== ضع بيانات مشروعك الجديد هنا ======
+const firebaseConfig = {
+  apiKey: "PUT_HERE",
+  authDomain: "PUT_HERE",
+  projectId: "PUT_HERE",
+  appId: "PUT_HERE"
+};
+const ADMIN_UID = "PUT_ADMIN_UID";
+// =========================================
+
+const $ = id => document.getElementById(id);
+if (firebaseConfig.projectId === "PUT_HERE") {
+  $("list").textContent = "لم يتم ربط التطبيق بـ Firebase بعد.";
+  throw new Error("missing config");
+}
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = initializeFirestore(app,{localCache:persistentLocalCache()});
+
+let tabs=[], items=[], current=null, admin=false;
+const esc = s => String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const money = n => Number(n).toLocaleString("en-US")+" ج";
+const when = t => new Date(t).toLocaleString("ar-EG-u-nu-latn",{dateStyle:"short",timeStyle:"short"});
+const num = s => Number(s.replace(/[٠-٩]/g,c=>"٠١٢٣٤٥٦٧٨٩".indexOf(c)).replace(/[,\s٬]/g,""));
+const fail = e => alert("تعذر الحفظ: "+(e.code||e.message));
+const WEEK = 7*24*60*60*1000;
+
+function look(name){
+  const map=[["ذرة","🌽","#fbe7b0"],["قمح","🌾","#f6dcc0"],["دخن","🌾","#efe3c0"],["سمسم","🌱","#e8e0d0"],["فول","🥜","#f0ddc4"],["بطيخ","🍉","#d5efd2"],["تبيع","🐂","#f3ddd2"],["مسنة","🐄","#f3ddd2"],["بقر","🐄","#f3ddd2"],["شاة","🐑","#dcebe8"],["ضأن","🐑","#dcebe8"],["ماعز","🐐","#dcebe8"],["إبل","🐪","#f5e3c3"],["عقار","🏠","#d8e6f8"],["مركب","🚚","#e4ddf6"]];
+  return map.find(m=>name.includes(m[0])) || ["","📦","#d8e6f8"];
+}
+
+function changes(list){
+  return list.filter(i=>i.history.length>1).map(i=>{
+    const [old,last]=i.history.slice(-2);
+    return {tab:i.tab,name:i.name,from:old.p,to:last.p,at:last.t};
+  }).filter(c=>Date.now()-c.at<WEEK).sort((a,b)=>b.at-a.at);
+}
+const noteHtml = c => `<div class="note"><b>تعديل سعر ${esc(c.name)}:</b> من ${money(c.from)} إلى ${money(c.to)}<br>${when(c.at)}</div>`;
+
+function render(){
+  if(!tabs.some(t=>t.id===current)) current=tabs[0]?.id||null;
+  $("news").innerHTML = changes(items).slice(0,3).map(noteHtml).join("");
+  $("tabs").innerHTML = tabs.map(t=>`<button data-tab="${t.id}" class="${t.id===current?"main":""}">${esc(t.name)}</button>`).join("");
+  $("tools").hidden = !admin;
+  $("adminBtn").textContent = auth.currentUser ? "تسجيل الخروج" : "دخول المشرف";
+  const mine = items.filter(i=>i.tab===current);
+  $("list").innerHTML = changes(mine).map(noteHtml).join("") + (mine.map(i=>{
+    const [,icon,tint]=look(i.name);
+    return `<div class="card"><div class="icon" style="background:${tint}">${icon}</div>
+      <button class="info" data-history="${i.id}">${esc(i.name)}<small>آخر تعديل ${when(i.history.at(-1).t)}</small></button>
+      <div class="price">${money(i.history.at(-1).p)}${admin?`<br><button data-edit="${i.id}">تعديل</button>`:""}</div></div>`;
+  }).join("") || "<p>لا توجد أصناف بعد.</p>");
+}
+
+function ask(title,fields,onSave,onDelete){
+  const box=$("box");
+  box.innerHTML = `<form method="dialog"><b>${esc(title)}</b>${fields.map((f,k)=>`<input name="f${k}" placeholder="${f.label}" aria-label="${f.label}" value="${esc(f.value||"")}" type="${f.type||"text"}" required>`).join("")}
+    <button class="main" value="ok">حفظ</button>${onDelete?'<button value="del" formnovalidate>حذف</button>':""}<button value="no" formnovalidate>إلغاء</button></form>`;
+  box.returnValue="";
+  box.onclose=()=>{
+    if(box.returnValue==="ok") onSave(fields.map((_,k)=>box.querySelector(`[name=f${k}]`).value.trim()));
+    if(box.returnValue==="del" && confirm("تأكيد الحذف؟")) onDelete();
+  };
+  box.showModal();
+}
+
+function itemForm(item){
+  ask(item?"تعديل الصنف":"صنف جديد",
+    [{label:"اسم الصنف",value:item?.name},{label:"السعر",value:item?String(item.history.at(-1).p):""}],
+    ([name,price])=>{
+      const p=num(price);
+      if(!name||!(p>0)) return alert("أدخل اسماً وسعراً صحيحاً");
+      const entry={p,t:Date.now()};
+      if(!item) return addDoc(collection(db,"items"),{tab:current,name,history:[entry]}).catch(fail);
+      const data={name};
+      if(p!==item.history.at(-1).p) data.history=arrayUnion(entry);
+      updateDoc(doc(db,"items",item.id),data).catch(fail);
+    },
+    item ? ()=>deleteDoc(doc(db,"items",item.id)).catch(fail) : null);
+}
+
+document.addEventListener("click",e=>{
+  const b=e.target.closest("button"); if(!b) return;
+  if(b.dataset.tab){current=b.dataset.tab;render();}
+  if(b.dataset.edit) itemForm(items.find(i=>i.id===b.dataset.edit));
+  if(b.dataset.history){
+    const i=items.find(x=>x.id===b.dataset.history);
+    const rows=i.history.map((h,k)=>{
+      const d=k?h.p-i.history[k-1].p:0;
+      return `<div class="note">${money(h.p)} — ${when(h.t)}<br>${!k?"أول سعر":d>0?"▲ زاد "+money(d):"▼ نقص "+money(-d)}</div>`;
+    }).reverse().join("");
+    const box=$("box"); box.onclose=null;
+    box.innerHTML=`<form method="dialog"><b>سجل أسعار ${esc(i.name)}</b><p></p>${rows}<button class="main">إغلاق</button></form>`;
+    box.showModal();
+  }
+});
+
+$("addItem").onclick=()=> current ? itemForm() : alert("أضف تبويباً أولاً");
+$("addTab").onclick=()=>ask("تبويب جديد",[{label:"اسم التبويب"}],([name])=>name&&addDoc(collection(db,"tabs"),{name,order:Date.now()}).catch(fail));
+$("renameTab").onclick=()=>{
+  const t=tabs.find(x=>x.id===current); if(!t) return;
+  ask("تغيير اسم التبويب",[{label:"الاسم",value:t.name}],([name])=>name&&updateDoc(doc(db,"tabs",t.id),{name}).catch(fail));
+};
+$("adminBtn").onclick=()=>{
+  if(auth.currentUser) return signOut(auth);
+  ask("دخول المشرف",[{label:"البريد الإلكتروني",type:"email"},{label:"كلمة المرور",type:"password"}],
+    ([email,pass])=>signInWithEmailAndPassword(auth,email,pass).catch(err=>alert("تعذر الدخول: "+err.code)));
+};
+
+onAuthStateChanged(auth,user=>{
+  admin = user?.uid===ADMIN_UID;
+  if(user && !admin) alert("هذا الحساب ليس مشرفاً. UID: "+user.uid);
+  render();
+});
+const readError = e => $("news").textContent="تعذر قراءة البيانات: "+e.code;
+onSnapshot(collection(db,"tabs"),s=>{tabs=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.order-b.order);render();},readError);
+onSnapshot(collection(db,"items"),s=>{items=s.docs.map(d=>({id:d.id,...d.data()}));render();},readError);
+</script>
+</body>
+</html>

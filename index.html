@@ -54,21 +54,15 @@ import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase
 import {getAuth,signInWithEmailAndPassword,signOut,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {initializeFirestore,persistentLocalCache,collection,doc,addDoc,updateDoc,deleteDoc,onSnapshot,arrayUnion} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-// ====== ضع بيانات مشروعك الجديد هنا ======
 const firebaseConfig = {
-  apiKey: "PUT_HERE",
-  authDomain: "PUT_HERE",
-  projectId: "PUT_HERE",
-  appId: "PUT_HERE"
+  apiKey: "AIzaSyD0qnxN-sb-xwRoOPcN3UlsjWL020zHxeI",
+  authDomain: "zakat-new.firebaseapp.com",
+  projectId: "zakat-new",
+  appId: "1:626729148967:web:13b2165b9008cf05d3a402"
 };
-const ADMIN_UID = "PUT_ADMIN_UID";
-// =========================================
+const ADMIN_UID = "QGwG2wYOi6aD1itam5T9wQm67cj1";
 
 const $ = id => document.getElementById(id);
-if (firebaseConfig.projectId === "PUT_HERE") {
-  $("list").textContent = "لم يتم ربط التطبيق بـ Firebase بعد.";
-  throw new Error("missing config");
-}
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = initializeFirestore(app,{localCache:persistentLocalCache()});

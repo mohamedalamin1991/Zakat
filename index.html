@@ -330,4 +330,24 @@ function changes(list){
 const noteHtml = c => `<div class="note"><b>تعديل سعر ${esc(c.name)}:</b> من ${money(c.from)} إلى ${money(c.to)}<br>${when(c.at)}</div>`;
 
 function render(){
-  if(!tabs.some(t=>t.id===current)) curr
+  if(!tabs.some(t=>t.id===current)) curr<script>
+// الترويسة الجديدة
+const head = document.querySelector("header");
+const loginBtn = document.getElementById("adminBtn");
+head.style.cssText = "position:relative;padding:16px 12px;border-bottom:5px solid #f3d98b";
+head.innerHTML = `
+  <div style="font-size:15px;color:#f3d98b">بسم الله الرحمن الرحيم</div>
+  <h1 style="margin:8px 0 4px;font-size:19px">أمانة ديوان الزكاة ولاية الجزيرة</h1>
+  <div style="font-size:16px">إدارة تخطيط الجباية</div>
+  <div style="display:inline-block;margin-top:10px;background:#f3d98b;color:#0f5c3f;font-weight:700;font-size:17px;border-radius:20px;padding:5px 24px">منشورات الجباية</div>`;
+head.append(loginBtn);
+loginBtn.style.cssText = "position:absolute;top:8px;left:8px;margin:0;width:36px;height:36px;min-height:36px;padding:0;border-radius:50%;font-size:22px";
+function loginIcon(){
+  const out = loginBtn.textContent === "تسجيل الخروج" || loginBtn.textContent === "✕";
+  const icon = out ? "✕" : "+";
+  loginBtn.setAttribute("aria-label", out ? "تسجيل الخروج" : "دخول المشرف");
+  if (loginBtn.textContent !== icon) loginBtn.textContent = icon;
+}
+new MutationObserver(loginIcon).observe(loginBtn, {childList:true});
+loginIcon();
+</script>

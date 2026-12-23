@@ -192,4 +192,51 @@ btn.onclick = async () => {
     alert("تعذر الحذف: " + (e.code || e.message));
   }
 };
+</script><script type="module">
+import {getApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getFirestore,collection,onSnapshot} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+// الألوان: الزيادة أحمر، التخفيض أزرق
+function paint(){
+  document.querySelectorAll(".note").forEach(n => {
+    const m = n.textContent.match(/من ([\d,]+) ج إلى ([\d,]+) ج/);
+    const up = m ? Number(m[2].replace(/,/g,"")) > Number(m[1].replace(/,/g,"")) : n.textContent.includes("▲");
+    const down = m ? !up : n.textContent.includes("▼");
+    if (!up && !down) return;
+    n.style.background = up ? "#fde2e0" : "#dfeaff";
+    n.style.color = up ? "#a11208" : "#0b3d91";
+    n.style.borderRight = "6px solid " + (up ? "#d32f2f" : "#1e63d0");
+  });
+}
+new MutationObserver(paint).observe(document.body, {childList:true, subtree:true});
+paint();
+
+// الصوت: يعمل بعد أول لمسة على الشاشة
+const audio = new AudioContext();
+document.addEventListener("click", () => audio.resume(), true);
+function beep(up){
+  if (audio.state !== "running") return;
+  (up ? [660, 990] : [660, 440]).forEach((f, k) => {
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.frequency.value = f;
+    g.gain.value = 0.3;
+    o.connect(g).connect(audio.destination);
+    o.start(audio.currentTime + k * 0.25);
+    o.stop(audio.currentTime + k * 0.25 + 0.2);
+  });
+}
+
+let seen = null;
+onSnapshot(collection(getFirestore(getApp()), "items"), snap => {
+  const now = new Map();
+  let change = null;
+  snap.forEach(d => {
+    const h = d.data().history;
+    const last = h.at(-1);
+    now.set(d.id, last.t);
+    if (seen && seen.has(d.id) && last.t > seen.get(d.id) && h.length > 1) change = last.p > h.at(-2).p;
+  });
+  if (change !== null) beep(change);
+  seen = now;
+});
 </script>

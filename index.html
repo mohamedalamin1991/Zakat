@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0f5c3f">
+<title>أسعار الزكاة</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f1e8;color:#17241d;font-family:Cairo,system-ui,sans-serif}
+header{position:relative;background:#0f5c3f;color:#fff;text-align:center;padding:16px 12px;border-bottom:5px solid #f3d98b}
+header h1{margin:8px 0 4px;font-size:19px}
+.badge{display:inline-block;margin-top:10px;background:#f3d98b;color:#0f5c3f;font-weight:700;font-size:17px;border-radius:20px;padding:5px 24px}
+button,input{font:inherit;min-height:44px;border-radius:12px}
+button{border:1px solid #0f5c3f;background:#fff;color:#0f5c3f;font-weight:700;padding:0 14px}
+button.main{background:#0f5c3f;color:#fff}
+#adminBtn{position:absolute;top:8px;left:8px;width:36px;height:36px;min-height:36px;padding:0;border-radius:50%;border-color:#f3d98b;background:transparent;color:#fff;font-size:22px}
+input{width:100%;border:1px solid #8a958e;padding:0 12px}
+main,nav,#news{max-width:600px;margin:0 auto;padding:8px 14px}
+nav{display:flex;gap:8px;overflow-x:auto}
+nav button{flex-shrink:0}
+.note{background:#fff0c2;border-radius:12px;padding:8px 12px;margin-bottom:8px;font-size:13px}
+.card{background:#fff;border-radius:18px;padding:12px;margin-bottom:10px;display:flex;gap:12px;align-items:center}
+.icon{width:52px;height:52px;border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:28px;flex-shrink:0}
+.info{flex:1;border:0;background:none;text-align:right;color:inherit;padding:0}
+.info small{display:block;font-weight:400;color:#4f5b54}
+.price{font-weight:800;color:#0f5c3f;text-align:left}
+dialog{border:0;border-radius:18px;width:min(92vw,420px);max-height:80vh;padding:16px}
+dialog input,dialog button{width:100%;margin-top:8px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <button id="adminBtn" aria-label="دخول المشرف">+</button>
+  <div style="font-size:15px;color:#f3d98b">بسم الله الرحمن الرحيم</div>
+  <h1>أمانة ديوان الزكاة ولاية الجزيرة</h1>
+  <div>إدارة تخطيط الجباية</div>
+  <div class="badge">منشورات الجباية</div>
+</header>
+<div id="news"></div>
+<nav id="tabs"></nav>
+<main>
+  <div id="tools" hidden>
+    <button class="main" id="addItem">+ صنف</button>
+    <button id="addTab">+ تبويب</button>
+    <button id="renameTab">تغيير اسم التبويب</button>
+    <button id="delTab" style="color:#a8321a;border-color:#a8321a">حذف التبويب</button>
+    <p></p>
+  </div>
+  <div id="list">جارٍ التحميل…</div>
+</main>
+<dialog id="box"></dialog>
+
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,signInWithEmailAndPassword,signOut,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {initializeFirestore,persistentLocalCache,collection,doc,addDoc,updateDoc,deleteDoc,onSnapshot,arrayUnion,query,where,getDocs,writeBatch} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const app = initializeApp({
+  apiKey: "AIzaSyD0qnxN-sb-xwRoOPcN3UlsjWL020zHxeI",
+  authDomain: "zakat-new.firebaseapp.com",
+  projectId: "zakat-new",
+  appId: "1:626729148967:web:13b2165b9008cf05d3a402"
+});
+const ADMIN_UID = "QGwG2wYOi6aD1itam5T9wQm67cj1";
+const auth = getAuth(app);
+const db = initializeFirestore(app,{localCache:persistentLocalCache()});
+
+const $ = id => document.getElementById(id);
+let tabs=[], items=[], current=null, admin=false, seen=null;
+const esc = s => String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const money = n => Number(n).toLocaleString("en-US")+" ج";
+const when = t => new Date(t).toLocaleString("ar-EG-u-nu-latn",{dateStyle:"short",timeStyle:"short"});
+const num = s => Number(s.replace(/[٠-٩]/g,c=>"٠١٢٣٤٥٦٧٨٩".indexOf(c)).replace(/[,\s٬]/g,""));
+const fail = e => alert("تعذر الحفظ: "+(e.code||e.message));
+const DAY = 24*60*60*1000;
+
+// ألوان الزيادة والتخفيض
+const tone = d => d>0 ? 'style="background:#fde2e0;color:#a11208;border-right:6px solid #d32f2f"'
+              : d<0 ? 'style="background:#dfeaff;color:#0b3d91;border-right:6px solid #1e63d0"' : "";
+
+function look(name){
+  const map=[["ذرة","🌽","#fbe7b0"],["قمح","🌾","#f6dcc0"],["دخن","🌾","#efe3c0"],["سمسم","🌱","#e8e0d0"],["فول","🥜","#f0ddc4"],["بطيخ","🍉","#d5efd2"],["تبيع","🐂","#f3ddd2"],["مسنة","🐄","#f3ddd2"],["بقر","🐄","#f3ddd2"],["شاة","🐑","#dcebe8"],["ضأن","🐑","#dcebe8"],["ماعز","🐐","#dcebe8"],["إبل","🐪","#f5e3c3"],["عقار","🏠","#d8e6f8"],["مركب","🚚","#e4ddf6"]];
+  return map.find(m=>name.includes(m[0])) || ["","📦","#d8e6f8"];
+}
+
+function changes(list){
+  return list.filter(i=>i.history.length>1).map(i=>{
+    const [old,last]=i.history.slice(-2);
+    return {name:i.name,from:old.p,to:last.p,at:last.t};
+  }).filter(c=>Date.now()-c.at<DAY).sort((a,b)=>b.at-a.at);
+}
+const noteHtml = c => `<div class="note" ${tone(c.to-c.from)}><b>تعديل سعر ${esc(c.name)}:</b> من ${money(c.from)} إلى ${money(c.to)}<br>${when(c.at)}</div>`;
+
+// الإشعار العلوي يختفي بعد 5 دقائق
+let lastNews="", newsTimer;
+function showNews(html){
+  if(html===lastNews) return;
+  lastNews=html;
+  $("news").innerHTML=html;
+  $("news").hidden=false;
+  clearTimeout(newsTimer);
+  newsTimer=setTimeout(()=>$("news").hidden=true,5*60*1000);
+}
+
+function render(){
+  if(!tabs.some(t=>t.id===current)) current=tabs[0]?.id||null;
+  showNews(changes(items).slice(0,3).map(noteHtml).join(""));
+  $("tabs").innerHTML = tabs.map(t=>`<button data-tab="${t.id}" class="${t.id===current?"main":""}">${esc(t.name)}</button>`).join("");
+  $("tools").hidden = !admin;
+  $("adminBtn").textContent = auth.currentUser ? "✕" : "+";
+  $("adminBtn").setAttribute("aria-label", auth.currentUser ? "تسجيل الخروج" : "دخول المشرف");
+  const mine = items.filter(i=>i.tab===current);
+  $("list").innerHTML = changes(mine).map(noteHtml).join("") + (mine.map(i=>{
+    const [,icon,tint]=look(i.name);
+    return `<div class="card"><div class="icon" style="background:${tint}">${icon}</div>
+      <button class="info" data-history="${i.id}">${esc(i.name)}<small>آخر تعديل ${when(i.history.at(-1).t)}</small></button>
+      <div class="price">${money(i.history.at(-1).p)}${admin?`<br><button data-edit="${i.id}">تعديل</button>`:""}</div></div>`;
+  }).join("") || "<p>لا توجد أصناف بعد.</p>");
+}
+
+// الصوت: يعمل بعد أول لمسة على الشاشة
+const audio = new AudioContext();
+document.addEventListener("click", () => audio.resume(), true);
+function beep(up){
+  if (audio.state !== "running") return;
+  (up ? [660,990] : [660,440]).forEach((f,k)=>{
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.frequency.value = f;
+    g.gain.value = 0.3;
+    o.connect(g).connect(audio.destination);
+    o.start(audio.currentTime + k*0.25);
+    o.stop(audio.currentTime + k*0.25 + 0.2);
+  });
+}
+function checkSound(){
+  const now = new Map();
+  let change = null;
+  items.forEach(i=>{
+    const last = i.history.at(-1);
+    now.set(i.id,last.t);
+    if(seen && seen.has(i.id) && last.t>seen.get(i.id) && i.history.length>1) change = last.p>i.history.at(-2).p;
+  });
+  if(change!==null) beep(change);
+  seen = now;
+}
+
+function ask(title,fields,onSave,onDelete){
+  const box=$("box");
+  box.innerHTML = `<form method="dialog"><b>${esc(title)}</b>${fields.map((f,k)=>`<input name="f${k}" placeholder="${f.label}" aria-label="${f.label}" value="${esc(f.value||"")}" type="${f.type||"text"}" required>`).join("")}
+    <button class="main" value="ok">حفظ</button>${onDelete?'<button value="del" formnovalidate>حذف</button>':""}<button value="no" formnovalidate>إلغاء</button></form>`;
+  box.returnValue="";
+  box.onclose=()=>{
+    if(box.returnValue==="ok") onSave(fields.map((_,k)=>box.querySelector(`[name=f${k}]`).value.trim()));
+    if(box.returnValue==="del" && confirm("تأكيد الحذف؟")) onDelete();
+  };
+  box.showModal();
+}
+
+function itemForm(item){
+  ask(item?"تعديل الصنف":"صنف جديد",
+    [{label:"اسم الصنف",value:item?.name},{label:"السعر",value:item?String(item.history.at(-1).p):""}],
+    ([name,price])=>{
+      const p=num(price);
+      if(!name||!(p>0)) return alert("أدخل اسماً وسعراً صحيحاً");
+      const entry={p,t:Date.now()};
+      if(!item) return addDoc(collection(db,"items"),{tab:current,name,history:[entry]}).catch(fail);
+      const data={name};
+      if(p!==item.history.at(-1).p) data.history=arrayUnion(entry);
+      updateDoc(doc(db,"items",item.id),data).catch(fail);
+    },
+    item ? ()=>deleteDoc(doc(db,"items",item.id)).catch(fail) : null);
+}
+
+document.addEventListener("click",e=>{
+  const b=e.target.closest("button"); if(!b) return;
+  if(b.dataset.tab){current=b.dataset.tab;render();}
+  if(b.dataset.edit) itemForm(items.find(i=>i.id===b.dataset.edit));
+  if(b.dataset.history){
+    const i=items.find(x=>x.id===b.dataset.history);
+    const rows=i.history.map((h,k)=>{
+      const d=k?h.p-i.history[k-1].p:0;
+      return `<div class="note" ${tone(d)}>${money(h.p)} — ${when(h.t)}<br>${!k?"أول سعر":d>0?"▲ زاد "+money(d):"▼ نقص "+money(-d)}</div>`;
+    }).reverse().join("");
+    const box=$("box"); box.onclose=null;
+    box.innerHTML=`<form method="dialog"><b>سجل أسعار ${esc(i.name)}</b><p></p>${rows}<button class="main">إغلاق</button></form>`;
+    box.showModal();
+  }
+});
+
+$("addItem").onclick=()=> current ? itemForm() : alert("أضف تبويباً أولاً");
+$("addTab").onclick=()=>ask("تبويب جديد",[{label:"اسم التبويب"}],([name])=>name&&addDoc(collection(db,"tabs"),{name,order:Date.now()}).catch(fail));
+$("renameTab").onclick=()=>{
+  const t=tabs.find(x=>x.id===current); if(!t) return;
+  ask("تغيير اسم التبويب",[{label:"الاسم",value:t.name}],([name])=>name&&updateDoc(doc(db,"tabs",t.id),{name}).catch(fail));
+};
+$("delTab").onclick=async()=>{
+  const t=tabs.find(x=>x.id===current); if(!t) return alert("لا يوجد تبويب لحذفه");
+  try{
+    const found=await getDocs(query(collection(db,"items"),where("tab","==",t.id)));
+    if(!confirm(`حذف تبويب «${t.name}» ومعه ${found.size} من الأصناف؟ لا يمكن التراجع.`)) return;
+    const batch=writeBatch(db);
+    found.forEach(d=>batch.delete(d.ref));
+    batch.delete(doc(db,"tabs",t.id));
+    await batch.commit();
+  }catch(e){ alert("تعذر الحذف: "+(e.code||e.message)); }
+};
+$("adminBtn").onclick=()=>{
+  if(auth.currentUser) return signOut(auth);
+  ask("دخول المشرف",[{label:"البريد الإلكتروني",type:"email"},{label:"كلمة المرور",type:"password"}],
+    ([email,pass])=>signInWithEmailAndPassword(auth,email,pass).catch(err=>alert("تعذر الدخول: "+err.code)));
+};
+
+onAuthStateChanged(auth,user=>{
+  admin = user?.uid===ADMIN_UID;
+  if(user && !admin) alert("هذا الحساب ليس مشرفاً.");
+  render();
+});
+const readError = e => showNews("تعذر قراءة البيانات: "+esc(e.code));
+onSnapshot(collection(db,"tabs"),s=>{tabs=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.order-b.order);render();},readError);
+onSnapshot(collection(db,"items"),s=>{items=s.docs.map(d=>({id:d.id,...d.data()}));checkSound();render();},readError);
+</script>
+</body>
+</html>

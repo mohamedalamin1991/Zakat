@@ -168,4 +168,28 @@ onSnapshot(collection(db,"tabs"),s=>{tabs=s.docs.map(d=>({id:d.id,...d.data()}))
 onSnapshot(collection(db,"items"),s=>{items=s.docs.map(d=>({id:d.id,...d.data()}));render();},readError);
 </script>
 </body>
-</html>
+</html><script type="module">
+import {getApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getFirestore,collection,doc,query,where,getDocs,writeBatch} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const btn = document.createElement("button");
+btn.textContent = "حذف التبويب";
+btn.style.cssText = "color:#a8321a;border-color:#a8321a";
+document.getElementById("renameTab").after(btn);
+
+btn.onclick = async () => {
+  const tab = document.querySelector("#tabs button.main");
+  if (!tab) return alert("لا يوجد تبويب لحذفه");
+  try {
+    const db = getFirestore(getApp());
+    const items = await getDocs(query(collection(db,"items"), where("tab","==",tab.dataset.tab)));
+    if (!confirm(`حذف تبويب «${tab.textContent}» ومعه ${items.size} من الأصناف؟ لا يمكن التراجع.`)) return;
+    const batch = writeBatch(db);
+    items.forEach(d => batch.delete(d.ref));
+    batch.delete(doc(db,"tabs",tab.dataset.tab));
+    await batch.commit();
+  } catch (e) {
+    alert("تعذر الحذف: " + (e.code || e.message));
+  }
+};
+</script>

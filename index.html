@@ -231,4 +231,15 @@ sideLogo.alt = "شعار ديوان الزكاة";
 sideLogo.style.cssText = "position:absolute;top:4px;right:8px;width:46px;background:#fff;border-radius:10px;padding:3px";
 document.querySelector("header").append(sideLogo);
 document.querySelector("header h1").style.marginTop = "48px";
+</script><script>
+// الآية تحت البسملة
+{
+const header = document.querySelector("header");
+header.querySelectorAll("div").forEach(e => { if (e.textContent.includes("اعْمَلُوا")) e.remove(); });
+const verse = document.createElement("div");
+verse.textContent = "﴿ وَقُلِ اعْمَلُوا فَسَيَرَى اللَّهُ عَمَلَكُمْ وَرَسُولُهُ وَالْمُؤْمِنُونَ ﴾";
+verse.style.cssText = "margin-top:56px;color:#f3d98b;font-size:16px;line-height:2";
+header.querySelector("div").after(verse);
+header.querySelector("h1").style.marginTop = "8px";
+}
 </script>

@@ -1,0 +1,17 @@
+{
+  "name": "منشورات الجباية",
+  "short_name": "منشورات الجباية",
+  "lang": "ar",
+  "dir": "rtl",
+  "id": "/Zakat/",
+  "start_url": "/Zakat/",
+  "scope": "/Zakat/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0f5c3f",
+  "theme_color": "#0f5c3f",
+  "icons": [
+    { "src": "zakat-app-icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "zakat-app-icon.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

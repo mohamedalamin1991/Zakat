@@ -259,4 +259,31 @@ new MutationObserver(clean).observe(news, { childList: true });
 setInterval(clean, 10000);
 clean();
 }
+</script><script>
+// أيقونات كل المحاصيل
+{
+const groups = [
+  ["شمس","🌻","#fdf0b5"], ["بطيخ","🍉","#d5efd2"], ["شامي","🌽","#fbe7b0"], ["ذرة","🌽","#fbe7b0"],
+  ["قمح|دخن|شعير","🌾","#f6dcc0"], ["ارز","🍚","#eeeae0"], ["سمسم|برسيم|ابوسبعين|ابو سبعين|حلبة|ترمس","🌱","#e3efd9"],
+  ["فول مصري|فاصوليا|لوبيا|عدس|كبكبي|حمص","🫘","#f0d9cf"], ["فول","🥜","#f0ddc4"],
+  ["قطن","☁️","#e3eef7"], ["كركدي|كركديه","🌺","#f8dbe0"], ["صمغ","🌳","#e6e2cc"],
+  ["كزبرة|شمار|كمون|ملوخية|جرجير|رجلة|نعناع","🌿","#dcefd5"], ["شطة|فلفل","🌶️","#fbd9d3"],
+  ["بصل","🧅","#f3e1ee"], ["ثوم","🧄","#eeeae0"], ["طماطم","🍅","#fbd9d3"], ["بطاطس|بطاطا","🥔","#efe0c4"],
+  ["باذنجان|اسود","🍆","#e7dcf2"], ["خيار|عجور|كوسة|بامية|ويكة","🥒","#d9efd3"], ["جزر","🥕","#fde3c8"],
+  ["قرع","🎃","#fde3c8"], ["شمام","🍈","#e4f0d0"], ["ليمون","🍋","#fdf3b8"], ["برتقال","🍊","#fde3c8"],
+  ["مانجو","🥭","#fde9bd"], ["موز","🍌","#fdf3b8"], ["تمر|بلح","🌴","#ecdcc3"], ["قصب","🎋","#dcefd5"]
+];
+const plain = s => s.replace(/[أإآ]/g, "ا");
+const list = document.getElementById("list");
+const paint = () => list.querySelectorAll(".card").forEach(card => {
+  const name = plain(card.querySelector(".info").firstChild.textContent);
+  const found = groups.find(g => g[0].split("|").some(word => name.includes(word)));
+  if (!found) return;
+  const icon = card.querySelector(".icon");
+  icon.textContent = found[1];
+  icon.style.background = found[2];
+});
+new MutationObserver(paint).observe(list, { childList: true });
+paint();
+}
 </script>
